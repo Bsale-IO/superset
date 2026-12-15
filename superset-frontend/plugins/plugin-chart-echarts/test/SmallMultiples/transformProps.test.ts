@@ -149,6 +149,24 @@ describe('SmallMultiples transformProps', () => {
     expect(series[0].data).toEqual([1, 2]);
   });
 
+  it('hides the legend, since every panel already shows its category as title', () => {
+    expect(options(makeProps()).legend).toEqual({ show: false });
+  });
+
+  it('reads timestamps in UTC so a month does not shift into the previous day', () => {
+    expect(options(makeProps()).useUTC).toBe(true);
+  });
+
+  it('lets the time axis pick its own labels with the smart date format', () => {
+    const { xAxis } = options(makeProps());
+    expect(xAxis[0].axisLabel.formatter).toBeUndefined();
+  });
+
+  it('applies an explicit time format to the x axis labels', () => {
+    const { xAxis } = options(makeProps({ x_axis_time_format: '%Y-%m' }));
+    expect(xAxis[0].axisLabel.formatter(T1)).toBe('2024-01');
+  });
+
   it('renders nothing without data instead of failing', () => {
     const { grid, series } = options(makeProps({}, []));
     expect(grid).toEqual([]);

@@ -22,7 +22,6 @@ import {
   GenericDataType,
   getMetricLabel,
   getNumberFormatter,
-  getTimeFormatter,
   getXAxisLabel,
 } from '@superset-ui/core';
 import type { EChartsCoreOption } from 'echarts/core';
@@ -31,6 +30,7 @@ import {
   EchartsSmallMultiplesChartProps,
   SmallMultiplesTransformedProps,
 } from './types';
+import { getXAxisFormatter } from '../utils/formatters';
 
 const PANEL_TITLE_HEIGHT = 24;
 const PANEL_PADDING = { left: 56, right: 16, bottom: 28 };
@@ -97,7 +97,7 @@ export default function transformProps(
 
   const colorFn = CategoricalColorNamespace.getScale(colorScheme);
   const yFormatter = getNumberFormatter(yAxisFormat);
-  const xFormatter = getTimeFormatter(xAxisTimeFormat);
+  const xFormatter = getXAxisFormatter(xAxisTimeFormat);
   const categories = data.map(row => row[xAxisLabel]);
 
   const layout = panels.map((_, index) => {
@@ -108,6 +108,8 @@ export default function transformProps(
 
   const echartOptions: EChartsCoreOption = {
     animation: false,
+    useUTC: true,
+    legend: { show: false },
     title: panels.map(({ name }, index) => ({
       text: name,
       left: layout[index].left + PANEL_PADDING.left,
@@ -130,7 +132,7 @@ export default function transformProps(
       ...(isTemporal ? {} : { data: categories }),
       axisLabel: {
         hideOverlap: true,
-        ...(isTemporal ? { formatter: xFormatter } : {}),
+        ...(isTemporal && xFormatter ? { formatter: xFormatter } : {}),
       },
     })),
     yAxis: panels.map((_, index) => ({
