@@ -1,0 +1,157 @@
+/**
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+import { ChartProps, GenericDataType, supersetTheme } from '@superset-ui/core';
+import transformProps from '../../src/SmallMultiples/transformProps';
+import { EchartsSmallMultiplesChartProps } from '../../src/SmallMultiples/types';
+
+const T1 = 1704067200000; // 2024-01-01
+const T2 = 1706745600000; // 2024-02-01
+
+function makeProps(
+  formData: Record<string, unknown> = {},
+  data: Record<string, unknown>[] = [
+    { ds: T1, a: 10, b: 400, c: -5 },
+    { ds: T2, a: 20, b: null, c: 15 },
+  ],
+) {
+  const colnames = data.length ? Object.keys(data[0]) : ['ds'];
+  return new ChartProps({
+    formData: {
+      datasource: '5__table',
+      viz_type: 'echarts_small_multiples',
+      x_axis: 'ds',
+      metric: 'sum__num',
+      groupby: ['country'],
+      ...formData,
+    },
+    width: 900,
+    height: 600,
+    queriesData: [
+      {
+        data,
+        colnames,
+        coltypes: colnames.map(name =>
+          name === 'ds' ? GenericDataType.Temporal : GenericDataType.Numeric,
+        ),
+      },
+    ],
+    theme: supersetTheme,
+  }) as unknown as EchartsSmallMultiplesChartProps;
+}
+
+function options(props: EchartsSmallMultiplesChartProps) {
+  return transformProps(props).echartOptions as Record<string, any>;
+}
+
+describe('SmallMultiples transformProps', () => {
+  it('draws one panel per category value, each on its own axes', () => {
+    const { grid, xAxis, yAxis, series, title } = options(makeProps());
+    expect(grid).toHaveLength(3);
+    expect(xAxis).toHaveLength(3);
+    expect(yAxis).toHaveLength(3);
+    expect(series.map((s: any) => s.name)).toEqual(['a', 'b', 'c']);
+    series.forEach((s: any, i: number) => {
+      expect(s.xAxisIndex).toBe(i);
+      expect(s.yAxisIndex).toBe(i);
+    });
+    expect(title.map((t: any) => t.text)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('keeps each value on its time point and leaves nulls as gaps', () => {
+    const { series, xAxis } = options(makeProps());
+    expect(xAxis[0].type).toBe('time');
+    expect(series[0].data).toEqual([
+      [T1, 10],
+      [T2, 20],
+    ]);
+    expect(series[1].data).toEqual([
+      [T1, 400],
+      [T2, null],
+    ]);
+  });
+
+  it('lays panels out in rows of the configured number of columns', () => {
+    const { grid } = options(makeProps({ n_columns: 2 }));
+    expect(grid[0].top).toBe(grid[1].top);
+    expect(grid[2].top).toBeGreaterThan(grid[0].top);
+    expect(grid[2].left).toBe(grid[0].left);
+    expect(grid[1].left).toBeGreaterThan(grid[0].left);
+  });
+
+  it('shares the y range across panels by default so they can be compared', () => {
+    const { yAxis } = options(makeProps());
+    yAxis.forEach((axis: any) => {
+      expect(axis.min).toBe(-5);
+      expect(axis.max).toBe(400);
+    });
+  });
+
+  it('lets each panel scale on its own when the shared y axis is off', () => {
+    const { yAxis } = options(makeProps({ shared_y_axis: false }));
+    yAxis.forEach((axis: any) => {
+      expect(axis.min).toBeUndefined();
+      expect(axis.max).toBeUndefined();
+    });
+  });
+
+  it('starts a shared bar range at zero', () => {
+    const { yAxis, series } = options(
+      makeProps({ series_type: 'bar' }, [
+        { ds: T1, a: 10, b: 30 },
+        { ds: T2, a: 20, b: 40 },
+      ]),
+    );
+    expect(series.every((s: any) => s.type === 'bar')).toBe(true);
+    expect(yAxis[0].min).toBe(0);
+    expect(yAxis[0].max).toBe(40);
+  });
+
+  it('draws lines by default', () => {
+    const { series } = options(makeProps());
+    expect(series.every((s: any) => s.type === 'line')).toBe(true);
+  });
+
+  it('names a panel by its category even when the metric name is kept', () => {
+    const { title } = options(
+      makeProps({}, [{ ds: T1, 'sum__num, Chile': 1, 'sum__num, Peru': 2 }]),
+    );
+    expect(title.map((t: any) => t.text)).toEqual(['Chile', 'Peru']);
+  });
+
+  it('uses a category axis when the x axis is not temporal', () => {
+    const props = makeProps({ x_axis: 'month' }, [
+      { month: 'Jan', a: 1 },
+      { month: 'Feb', a: 2 },
+    ]);
+    props.queriesData[0].coltypes = [
+      GenericDataType.String,
+      GenericDataType.Numeric,
+    ];
+    const { xAxis, series } = options(props);
+    expect(xAxis[0].type).toBe('category');
+    expect(xAxis[0].data).toEqual(['Jan', 'Feb']);
+    expect(series[0].data).toEqual([1, 2]);
+  });
+
+  it('renders nothing without data instead of failing', () => {
+    const { grid, series } = options(makeProps({}, []));
+    expect(grid).toEqual([]);
+    expect(series).toEqual([]);
+  });
+});

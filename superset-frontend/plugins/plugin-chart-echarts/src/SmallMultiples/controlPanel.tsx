@@ -1,0 +1,151 @@
+/**
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+import { t } from '@superset-ui/core';
+import {
+  ControlPanelConfig,
+  ControlSubSectionHeader,
+  D3_TIME_FORMAT_DOCS,
+  getStandardizedControls,
+  sections,
+  sharedControls,
+} from '@superset-ui/chart-controls';
+import { DEFAULT_FORM_DATA } from './types';
+
+const config: ControlPanelConfig = {
+  controlPanelSections: [
+    {
+      label: t('Query'),
+      expanded: true,
+      controlSetRows: [
+        ['x_axis'],
+        ['time_grain_sqla'],
+        ['metric'],
+        [
+          {
+            name: 'groupby',
+            config: {
+              ...sharedControls.groupby,
+              label: t('Panels by'),
+              description: t(
+                'One small chart is drawn for each value of this dimension.',
+              ),
+              multi: false,
+              validators: [],
+            },
+          },
+        ],
+        ['adhoc_filters'],
+        [
+          {
+            name: 'limit',
+            config: {
+              ...sharedControls.limit,
+              label: t('Panel limit'),
+              description: t(
+                'Maximum number of panels, keeping the values with the highest metric.',
+              ),
+            },
+          },
+        ],
+        ['timeseries_limit_metric'],
+        ['order_desc'],
+        ['row_limit'],
+      ],
+    },
+    sections.titleControls,
+    {
+      label: t('Chart Options'),
+      expanded: true,
+      controlSetRows: [
+        [
+          {
+            name: 'series_type',
+            config: {
+              type: 'SelectControl',
+              label: t('Chart type'),
+              renderTrigger: true,
+              default: DEFAULT_FORM_DATA.seriesType,
+              choices: [
+                ['line', t('Line')],
+                ['bar', t('Bar')],
+              ],
+              description: t('How each panel draws its series.'),
+            },
+          },
+        ],
+        [
+          {
+            name: 'n_columns',
+            config: {
+              type: 'SliderControl',
+              label: t('Panels per row'),
+              renderTrigger: true,
+              min: 1,
+              max: 8,
+              step: 1,
+              default: DEFAULT_FORM_DATA.nColumns,
+            },
+          },
+        ],
+        [
+          {
+            name: 'shared_y_axis',
+            config: {
+              type: 'CheckboxControl',
+              label: t('Shared Y axis'),
+              renderTrigger: true,
+              default: DEFAULT_FORM_DATA.sharedYAxis,
+              description: t(
+                'Use the same Y range in every panel so they can be compared. Turn it off to let each panel fit its own values.',
+              ),
+            },
+          },
+        ],
+        ['color_scheme'],
+        // eslint-disable-next-line react/jsx-key
+        [<ControlSubSectionHeader>{t('X Axis')}</ControlSubSectionHeader>],
+        [
+          {
+            name: 'x_axis_time_format',
+            config: {
+              ...sharedControls.x_axis_time_format,
+              default: DEFAULT_FORM_DATA.xAxisTimeFormat,
+              description: D3_TIME_FORMAT_DOCS,
+            },
+          },
+        ],
+        // eslint-disable-next-line react/jsx-key
+        [<ControlSubSectionHeader>{t('Y Axis')}</ControlSubSectionHeader>],
+        ['y_axis_format'],
+      ],
+    },
+  ],
+  controlOverrides: {
+    row_limit: {
+      default: 10000,
+    },
+  },
+  formDataOverrides: formData => ({
+    ...formData,
+    metric: getStandardizedControls().shiftMetric(),
+    groupby: getStandardizedControls().popAllColumns().slice(0, 1),
+  }),
+};
+
+export default config;
