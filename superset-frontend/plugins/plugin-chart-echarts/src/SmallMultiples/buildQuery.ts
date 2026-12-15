@@ -20,14 +20,25 @@ import { ensureIsArray, QueryFormData } from '@superset-ui/core';
 import buildTimeseriesQuery from '../Timeseries/buildQuery';
 
 /**
- * Same query as the timeseries charts, restricted to one metric: after the
- * pivot each column holds one value of the panel dimension, and dropping the
- * metric name from those columns leaves the bare category as the panel name.
+ * Same query as the timeseries charts, restricted to what this chart draws:
+ * one metric pivoted by one dimension, so each column after the pivot is one
+ * panel and dropping the metric name leaves the bare category as its title.
+ * The "Panels by" control is single-select and stores a scalar, while the
+ * backend expects `series_columns` as a list. Analytics options this control
+ * panel does not expose are cleared: a saved or API-supplied form data could
+ * still carry them, and each would add columns drawn as spurious panels.
  */
 export default function buildQuery(formData: QueryFormData) {
   return buildTimeseriesQuery({
     ...formData,
     metrics: ensureIsArray(formData.metric),
+    groupby: ensureIsArray(formData.groupby).slice(0, 1),
     truncate_metric: true,
+    time_compare: [],
+    comparison_type: undefined,
+    rolling_type: undefined,
+    contributionMode: undefined,
+    forecastEnabled: false,
+    x_axis_sort: undefined,
   });
 }

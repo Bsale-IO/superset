@@ -39,6 +39,37 @@ describe('SmallMultiples buildQuery', () => {
     expect(query.series_columns).toEqual(['country']);
   });
 
+  it('sends the panel dimension as a list when the control stores a single value', () => {
+    const [query] = buildQuery({
+      ...formData,
+      groupby: 'country' as any,
+    }).queries;
+    expect(query.series_columns).toEqual(['country']);
+    expect(query.columns).toEqual([
+      expect.objectContaining({ sqlExpression: 'ds' }),
+      'country',
+    ]);
+  });
+
+  it('ignores analytics options the chart does not expose, so no extra panels appear', () => {
+    const [query] = buildQuery({
+      ...formData,
+      time_compare: ['1 year ago'],
+      comparison_type: 'values',
+      rolling_type: 'sum',
+      rolling_periods: 3,
+      contributionMode: 'row',
+      forecastEnabled: true,
+    }).queries;
+    expect(query.time_offsets).toEqual([]);
+    const operations = (query.post_processing ?? [])
+      .filter(Boolean)
+      .map(op => (op as { operation?: string })?.operation);
+    expect(operations).not.toContain('rolling');
+    expect(operations).not.toContain('contribution');
+    expect(operations).not.toContain('prophet');
+  });
+
   it('pivots one column per panel value and drops the metric name from it', () => {
     const [query] = buildQuery(formData).queries;
     const operations = query.post_processing?.filter(Boolean) ?? [];
