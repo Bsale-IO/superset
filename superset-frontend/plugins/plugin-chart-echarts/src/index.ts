@@ -31,6 +31,7 @@ export { default as EchartsGaugeChartPlugin } from './Gauge';
 export { default as EchartsHistogramChartPlugin } from './Histogram';
 export { default as EchartsRadarChartPlugin } from './Radar';
 export { default as EchartsFunnelChartPlugin } from './Funnel';
+export { default as EchartsSmallMultiplesChartPlugin } from './SmallMultiples';
 export { default as EchartsTreeChartPlugin } from './Tree';
 export { default as EchartsHeatmapChartPlugin } from './Heatmap';
 export { default as EchartsTreemapChartPlugin } from './Treemap';
@@ -47,6 +48,7 @@ export { default as EchartsGanttChartPlugin } from './Gantt';
 
 export { default as BoxPlotTransformProps } from './BoxPlot/transformProps';
 export { default as FunnelTransformProps } from './Funnel/transformProps';
+export { default as SmallMultiplesTransformProps } from './SmallMultiples/transformProps';
 export { default as GaugeTransformProps } from './Gauge/transformProps';
 export { default as GraphTransformProps } from './Graph/transformProps';
 export { default as MixedTimeseriesTransformProps } from './MixedTimeseries/transformProps';

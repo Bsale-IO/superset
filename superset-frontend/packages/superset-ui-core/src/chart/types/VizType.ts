@@ -51,6 +51,7 @@ export enum VizType {
   Rose = 'rose',
   Sankey = 'sankey_v2',
   Scatter = 'echarts_timeseries_scatter',
+  SmallMultiples = 'echarts_small_multiples',
   SmoothLine = 'echarts_timeseries_smooth',
   Step = 'echarts_timeseries_step',
   Sunburst = 'sunburst_v2',

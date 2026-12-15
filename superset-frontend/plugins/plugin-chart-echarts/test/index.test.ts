@@ -23,6 +23,7 @@ import {
   EchartsTimeseriesChartPlugin,
   EchartsGraphChartPlugin,
   EchartsFunnelChartPlugin,
+  EchartsSmallMultiplesChartPlugin,
   EchartsTreemapChartPlugin,
   EchartsAreaChartPlugin,
   EchartsTimeseriesBarChartPlugin,
@@ -47,6 +48,7 @@ test('@superset-ui/plugin-chart-echarts exists', () => {
   expect(EchartsTimeseriesChartPlugin).toBeDefined();
   expect(EchartsGraphChartPlugin).toBeDefined();
   expect(EchartsFunnelChartPlugin).toBeDefined();
+  expect(EchartsSmallMultiplesChartPlugin).toBeDefined();
   expect(EchartsTreemapChartPlugin).toBeDefined();
   expect(EchartsAreaChartPlugin).toBeDefined();
   expect(EchartsTimeseriesBarChartPlugin).toBeDefined();
@@ -79,6 +81,9 @@ test('@superset-ui/plugin-chart-echarts-parsemethod-validation', () => {
     }),
     new EchartsFunnelChartPlugin().configure({
       key: VizType.Funnel,
+    }),
+    new EchartsSmallMultiplesChartPlugin().configure({
+      key: VizType.SmallMultiples,
     }),
     new EchartsTreemapChartPlugin().configure({
       key: VizType.Treemap,

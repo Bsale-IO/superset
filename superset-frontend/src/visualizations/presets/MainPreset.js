@@ -59,6 +59,7 @@ import {
   EchartsHistogramChartPlugin,
   EchartsRadarChartPlugin,
   EchartsFunnelChartPlugin,
+  EchartsSmallMultiplesChartPlugin,
   EchartsSankeyChartPlugin,
   EchartsTreemapChartPlugin,
   EchartsMixedTimeseriesChartPlugin,
@@ -115,6 +116,9 @@ export default class MainPreset extends Preset {
         new CompareChartPlugin().configure({ key: VizType.Compare }),
         new CountryMapChartPlugin().configure({ key: VizType.CountryMap }),
         new EchartsFunnelChartPlugin().configure({ key: VizType.Funnel }),
+        new EchartsSmallMultiplesChartPlugin().configure({
+          key: VizType.SmallMultiples,
+        }),
         new EchartsSankeyChartPlugin().configure({ key: VizType.Sankey }),
         new EchartsTreemapChartPlugin().configure({ key: VizType.Treemap }),
         new EchartsGanttChartPlugin().configure({ key: VizType.Gantt }),
