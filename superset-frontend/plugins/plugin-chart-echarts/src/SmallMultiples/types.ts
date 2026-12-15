@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { QueryFormData } from '@superset-ui/core';
+import { QueryFormColumn, QueryFormData } from '@superset-ui/core';
 import { BaseChartProps, BaseTransformedProps } from '../types';
 import { OrientationType } from '../Timeseries/types';
 
@@ -28,6 +28,8 @@ export type EchartsSmallMultiplesFormData = QueryFormData & {
   orientation: OrientationType;
   nColumns: number;
   sharedYAxis: boolean;
+  logAxis: boolean;
+  seriesBy?: QueryFormColumn | QueryFormColumn[];
   yAxisFormat?: string;
   xAxisTimeFormat?: string;
 };
@@ -37,6 +39,7 @@ export const DEFAULT_FORM_DATA: Partial<EchartsSmallMultiplesFormData> = {
   orientation: OrientationType.Vertical,
   nColumns: 3,
   sharedYAxis: true,
+  logAxis: false,
   yAxisFormat: 'SMART_NUMBER',
   xAxisTimeFormat: 'smart_date',
 };

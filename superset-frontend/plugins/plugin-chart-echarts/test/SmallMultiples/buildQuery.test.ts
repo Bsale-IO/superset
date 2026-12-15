@@ -70,6 +70,27 @@ describe('SmallMultiples buildQuery', () => {
     expect(operations).not.toContain('prophet');
   });
 
+  it('queries plain rows, without pivoting, when each panel also splits into series', () => {
+    const [query] = buildQuery({ ...formData, series_by: 'type' }).queries;
+    expect(query.metrics).toEqual(['sum__num']);
+    expect(query.columns).toEqual([
+      expect.objectContaining({ sqlExpression: 'ds' }),
+      'country',
+      'type',
+    ]);
+    expect(query.post_processing ?? []).toEqual([]);
+  });
+
+  it('limits the number of panels, not the panel and series combinations', () => {
+    const [query] = buildQuery({
+      ...formData,
+      series_by: 'type',
+      limit: 4,
+    }).queries;
+    expect(query.series_columns).toEqual(['country']);
+    expect(query.series_limit).toBe(4);
+  });
+
   it('pivots one column per panel value and drops the metric name from it', () => {
     const [query] = buildQuery(formData).queries;
     const operations = query.post_processing?.filter(Boolean) ?? [];

@@ -19,7 +19,10 @@
 import {
   CategoricalColorNamespace,
   DataRecord,
+  DataRecordValue,
+  ensureIsArray,
   GenericDataType,
+  getColumnLabel,
   getMetricLabel,
   getNumberFormatter,
   getXAxisLabel,
@@ -32,13 +35,24 @@ import {
 } from './types';
 import { OrientationType } from '../Timeseries/types';
 import { getXAxisFormatter } from '../utils/formatters';
+import { NULL_STRING } from '../constants';
 
 const PANEL_TITLE_HEIGHT = 24;
+const LEGEND_HEIGHT = 28;
 const PANEL_PADDING = { left: 56, right: 16, bottom: 28 };
 
-type Panel = { name: string; column: string };
+type Series = { name: string; values: (number | null)[] };
+type Panel = { name: string; series: Series[] };
 
-function panelsOf(
+const label = (value: DataRecordValue) =>
+  value === null || value === undefined ? NULL_STRING : String(value);
+const ascending = (a: DataRecordValue, b: DataRecordValue) =>
+  String(a ?? '').localeCompare(String(b ?? ''), undefined, { numeric: true });
+const numeric = (value: DataRecordValue) =>
+  typeof value === 'number' ? value : null;
+
+/** Pivoted rows: every column but the x axis is one panel with one series. */
+function pivotedPanels(
   data: DataRecord[],
   xAxisLabel: string,
   metricLabel: string,
@@ -47,18 +61,55 @@ function panelsOf(
   const prefix = `${metricLabel}, `;
   return Object.keys(data[0])
     .filter(column => column !== xAxisLabel)
-    .map(column => ({
-      column,
-      name: column.startsWith(prefix) ? column.slice(prefix.length) : column,
-    }));
+    .map(column => {
+      const name = column.startsWith(prefix)
+        ? column.slice(prefix.length)
+        : column;
+      return {
+        name,
+        series: [{ name, values: data.map(row => numeric(row[column])) }],
+      };
+    });
 }
 
-function valueRange(data: DataRecord[], panels: Panel[]) {
-  const values = data.flatMap(row =>
-    panels
-      .map(({ column }) => row[column])
-      .filter((value): value is number => typeof value === 'number'),
-  );
+/**
+ * Plain rows of time, panel, series and value: grouped here into one panel
+ * per panel value and, inside it, one series per series value, every series
+ * aligned on the same x points so a missing point is a gap, not a shift.
+ */
+function groupedPanels(
+  data: DataRecord[],
+  xValues: DataRecordValue[],
+  columns: { x: string; panel: string; series: string; metric: string },
+): Panel[] {
+  const position = new Map(xValues.map((x, index) => [x, index]));
+  const byPanel = new Map<string, Map<string, (number | null)[]>>();
+  data.forEach(row => {
+    const panel = label(row[columns.panel]);
+    const series = label(row[columns.series]);
+    if (!byPanel.has(panel)) byPanel.set(panel, new Map());
+    const panelSeries = byPanel.get(panel)!;
+    if (!panelSeries.has(series)) {
+      panelSeries.set(series, new Array(xValues.length).fill(null));
+    }
+    panelSeries.get(series)![position.get(row[columns.x])!] = numeric(
+      row[columns.metric],
+    );
+  });
+  return [...byPanel.keys()].sort().map(name => ({
+    name,
+    series: [...byPanel.get(name)!.keys()].sort().map(series => ({
+      name: series,
+      values: byPanel.get(name)!.get(series)!,
+    })),
+  }));
+}
+
+function valueRange(panels: Panel[], logAxis: boolean) {
+  const values = panels
+    .flatMap(panel => panel.series.flatMap(series => series.values))
+    .filter((value): value is number => value !== null)
+    .filter(value => !logAxis || value > 0);
   return values.length
     ? { min: Math.min(...values), max: Math.max(...values) }
     : undefined;
@@ -74,6 +125,7 @@ export default function transformProps(
     seriesType,
     nColumns,
     sharedYAxis,
+    logAxis,
     yAxisFormat,
     xAxisTimeFormat,
     orientation,
@@ -84,27 +136,55 @@ export default function transformProps(
   const metricLabel = rawFormData.metric
     ? getMetricLabel(rawFormData.metric)
     : '';
-  const panels = panelsOf(data, xAxisLabel, metricLabel);
   const isTemporal =
     coltypes[colnames.indexOf(xAxisLabel)] === GenericDataType.Temporal;
+  const [seriesBy] = ensureIsArray(rawFormData.series_by);
+  const [panelBy] = ensureIsArray(rawFormData.groupby);
+  const hasSeries = Boolean(seriesBy && panelBy);
 
+  const xValues = hasSeries
+    ? [...new Set(data.map(row => row[xAxisLabel]))].sort(ascending)
+    : data.map(row => row[xAxisLabel]);
+  const builtPanels = hasSeries
+    ? groupedPanels(data, xValues, {
+        x: xAxisLabel,
+        panel: getColumnLabel(panelBy),
+        series: getColumnLabel(seriesBy),
+        metric: metricLabel,
+      })
+    : pivotedPanels(data, xAxisLabel, metricLabel);
+  // A logarithmic axis cannot place zero or negative values: leave them as gaps.
+  const panels = logAxis
+    ? builtPanels.map(panel => ({
+        ...panel,
+        series: panel.series.map(series => ({
+          ...series,
+          values: series.values.map(value =>
+            value !== null && value <= 0 ? null : value,
+          ),
+        })),
+      }))
+    : builtPanels;
+
+  const legendHeight = hasSeries ? LEGEND_HEIGHT : 0;
   const columns = Math.max(1, Math.min(nColumns || 1, panels.length || 1));
   const rows = Math.ceil(panels.length / columns);
   const cellWidth = width / columns;
-  const cellHeight = rows ? height / rows : height;
+  const cellHeight = rows ? (height - legendHeight) / rows : height;
 
-  const range = sharedYAxis ? valueRange(data, panels) : undefined;
+  const range = sharedYAxis ? valueRange(panels, logAxis) : undefined;
   const sharedMin =
-    range && seriesType === 'bar' ? Math.min(0, range.min) : range?.min;
+    range && seriesType === 'bar' && !logAxis
+      ? Math.min(0, range.min)
+      : range?.min;
 
   const colorFn = CategoricalColorNamespace.getScale(colorScheme);
   const yFormatter = getNumberFormatter(yAxisFormat);
   const xFormatter = getXAxisFormatter(xAxisTimeFormat);
-  const categories = data.map(row => row[xAxisLabel]);
 
   const layout = panels.map((_, index) => {
     const left = (index % columns) * cellWidth;
-    const top = Math.floor(index / columns) * cellHeight;
+    const top = legendHeight + Math.floor(index / columns) * cellHeight;
     return { left, top };
   });
 
@@ -116,7 +196,7 @@ export default function transformProps(
   const dimensionAxes = panels.map((_, index) => ({
     gridIndex: index,
     type: isTemporal ? 'time' : 'category',
-    ...(isTemporal ? {} : { data: categories }),
+    ...(isTemporal ? {} : { data: xValues }),
     axisLabel: {
       hideOverlap: true,
       ...(isTemporal && xFormatter ? { formatter: xFormatter } : {}),
@@ -124,17 +204,22 @@ export default function transformProps(
   }));
   const valueAxes = panels.map((_, index) => ({
     gridIndex: index,
-    type: 'value',
+    type: logAxis ? 'log' : 'value',
     scale: !sharedYAxis && seriesType === 'line',
     min: sharedMin,
     max: range?.max,
     axisLabel: { formatter: yFormatter },
   }));
+  const seriesNames = [
+    ...new Set(panels.flatMap(panel => panel.series.map(s => s.name))),
+  ];
 
   const echartOptions: EChartsCoreOption = {
     animation: false,
     useUTC: true,
-    legend: { show: false },
+    legend: hasSeries
+      ? { show: true, top: 0, type: 'scroll', data: seriesNames }
+      : { show: false },
     title: panels.map(({ name }, index) => ({
       text: name,
       left: layout[index].left + PANEL_PADDING.left,
@@ -153,20 +238,20 @@ export default function transformProps(
     })),
     xAxis: isHorizontal ? valueAxes : dimensionAxes,
     yAxis: isHorizontal ? dimensionAxes : valueAxes,
-    series: panels.map(({ name, column }, index) => ({
-      name,
-      type: seriesType,
-      xAxisIndex: index,
-      yAxisIndex: index,
-      showSymbol: false,
-      connectNulls: false,
-      color: colorFn(name, rawFormData.slice_id),
-      data: data.map(row =>
-        isTemporal
-          ? point(row[xAxisLabel], row[column] ?? null)
-          : (row[column] ?? null),
-      ),
-    })),
+    series: panels.flatMap((panel, index) =>
+      panel.series.map(({ name, values }) => ({
+        name,
+        type: seriesType,
+        xAxisIndex: index,
+        yAxisIndex: index,
+        showSymbol: false,
+        connectNulls: false,
+        color: colorFn(name, rawFormData.slice_id),
+        data: values.map((value, i) =>
+          isTemporal ? point(xValues[i], value) : value,
+        ),
+      })),
+    ),
     tooltip: {
       trigger: 'axis',
       valueFormatter: (value: number) => yFormatter(value),

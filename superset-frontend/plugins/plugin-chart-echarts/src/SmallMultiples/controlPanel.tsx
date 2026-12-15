@@ -52,6 +52,20 @@ const config: ControlPanelConfig = {
             },
           },
         ],
+        [
+          {
+            name: 'series_by',
+            config: {
+              ...sharedControls.groupby,
+              label: t('Series by'),
+              description: t(
+                'Optional. Splits each panel into one series per value of this dimension, with one shared legend.',
+              ),
+              multi: false,
+              validators: [],
+            },
+          },
+        ],
         ['adhoc_filters'],
         [
           {
@@ -133,6 +147,20 @@ const config: ControlPanelConfig = {
               default: DEFAULT_FORM_DATA.sharedYAxis,
               description: t(
                 'Use the same Y range in every panel so they can be compared. Turn it off to let each panel fit its own values.',
+              ),
+            },
+          },
+        ],
+        [
+          {
+            name: 'log_axis',
+            config: {
+              type: 'CheckboxControl',
+              label: t('Logarithmic value axis'),
+              renderTrigger: true,
+              default: DEFAULT_FORM_DATA.logAxis,
+              description: t(
+                'Use a logarithmic scale for the values. Zero and negative values cannot be shown on it and are left as gaps.',
               ),
             },
           },

@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { ensureIsArray, QueryFormData } from '@superset-ui/core';
+import { ensureIsArray, QueryFormData, QueryObject } from '@superset-ui/core';
 import buildTimeseriesQuery from '../Timeseries/buildQuery';
 
 /**
@@ -27,9 +27,17 @@ import buildTimeseriesQuery from '../Timeseries/buildQuery';
  * backend expects `series_columns` as a list. Analytics options this control
  * panel does not expose are cleared: a saved or API-supplied form data could
  * still carry them, and each would add columns drawn as spurious panels.
+ *
+ * With "Series by" set, each panel splits into several series. The pivot
+ * would join both values into one column name that cannot be split back
+ * safely (a value may contain a comma), so the query returns plain rows of
+ * time, panel, series and value instead, and the chart groups them. The
+ * series limit still ranks the panel dimension only, so "Panel limit" keeps
+ * limiting panels rather than panel and series combinations.
  */
 export default function buildQuery(formData: QueryFormData) {
-  return buildTimeseriesQuery({
+  const seriesBy = ensureIsArray(formData.series_by).slice(0, 1);
+  const context = buildTimeseriesQuery({
     ...formData,
     metrics: ensureIsArray(formData.metric),
     groupby: ensureIsArray(formData.groupby).slice(0, 1),
@@ -41,4 +49,13 @@ export default function buildQuery(formData: QueryFormData) {
     forecastEnabled: false,
     x_axis_sort: undefined,
   });
+  if (seriesBy.length === 0) return context;
+  return {
+    ...context,
+    queries: context.queries.map<QueryObject>(query => ({
+      ...query,
+      columns: [...(query.columns ?? []), ...seriesBy],
+      post_processing: [],
+    })),
+  };
 }

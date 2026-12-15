@@ -217,9 +217,98 @@ describe('SmallMultiples transformProps', () => {
     expect(yAxis[0].type).toBe('value');
   });
 
+  it('switches the value axis to a logarithmic scale', () => {
+    const { yAxis } = options(makeProps({ log_axis: true }));
+    expect(yAxis.every((axis: any) => axis.type === 'log')).toBe(true);
+  });
+
+  it('starts a shared logarithmic range at the smallest positive value and leaves non-positive values as gaps', () => {
+    const { yAxis, series } = options(makeProps({ log_axis: true }));
+    expect(yAxis[0].min).toBe(10);
+    expect(yAxis[0].max).toBe(400);
+    expect(series[2].data).toEqual([
+      [T1, null],
+      [T2, 15],
+    ]);
+  });
+
   it('renders nothing without data instead of failing', () => {
     const { grid, series } = options(makeProps({}, []));
     expect(grid).toEqual([]);
     expect(series).toEqual([]);
+  });
+});
+
+describe('SmallMultiples transformProps with series inside each panel', () => {
+  const rows = [
+    { ds: T1, country: 'Chile', type: 'Store', count: 5 },
+    { ds: T1, country: 'Chile', type: 'Marketplace', count: 2 },
+    { ds: T2, country: 'Chile', type: 'Store', count: 7 },
+    { ds: T1, country: 'Peru', type: 'Store', count: 1 },
+    { ds: T2, country: 'Peru', type: 'Store', count: 30 },
+    { ds: T2, country: 'Hogar, Deco', type: 'Store', count: 3 },
+  ];
+  const props = (extra: Record<string, unknown> = {}) =>
+    makeProps(
+      { metric: 'count', groupby: ['country'], series_by: 'type', ...extra },
+      rows,
+    );
+
+  it('draws one panel per value of the panel dimension, even with commas in it', () => {
+    const { title, grid } = options(props());
+    expect(title.map((t: any) => t.text)).toEqual([
+      'Chile',
+      'Hogar, Deco',
+      'Peru',
+    ]);
+    expect(grid).toHaveLength(3);
+  });
+
+  it('draws one series per value of the series dimension inside its panel', () => {
+    const { series } = options(props());
+    expect(
+      series.map((s: any) => [s.xAxisIndex, s.yAxisIndex, s.name]),
+    ).toEqual([
+      [0, 0, 'Marketplace'],
+      [0, 0, 'Store'],
+      [1, 1, 'Store'],
+      [2, 2, 'Store'],
+    ]);
+  });
+
+  it('aligns each series on the shared time points and leaves missing ones as gaps', () => {
+    const { series } = options(props());
+    expect(series[0].data).toEqual([
+      [T1, 2],
+      [T2, null],
+    ]);
+    expect(series[1].data).toEqual([
+      [T1, 5],
+      [T2, 7],
+    ]);
+  });
+
+  it('gives a series the same color in every panel', () => {
+    const { series } = options(props());
+    const store = series.filter((s: any) => s.name === 'Store');
+    expect(new Set(store.map((s: any) => s.color)).size).toBe(1);
+    expect(series[0].color).not.toBe(series[1].color);
+  });
+
+  it('shows one legend with the series names and keeps the panels below it', () => {
+    const { legend, title, grid } = options(props());
+    expect(legend).toEqual(
+      expect.objectContaining({ show: true, data: ['Marketplace', 'Store'] }),
+    );
+    expect(title[0].top).toBeGreaterThan(0);
+    expect(grid[0].top).toBeGreaterThan(title[0].top);
+  });
+
+  it('shares the value range across every series of every panel', () => {
+    const { yAxis } = options(props());
+    yAxis.forEach((axis: any) => {
+      expect(axis.min).toBe(1);
+      expect(axis.max).toBe(30);
+    });
   });
 });
