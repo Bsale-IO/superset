@@ -110,9 +110,27 @@ function groupedPanels(
   }));
 }
 
-function valueRange(panels: Panel[], logAxis: boolean) {
+/**
+ * Stacked bars reach the sum of their series, positives and negatives
+ * apart, as ECharts stacks them: those sums are what the range must hold.
+ */
+function stackedTotals(panel: Panel): number[] {
+  return panel.series[0].values.flatMap((_, i) => {
+    const values = panel.series.map(series => series.values[i] ?? 0);
+    return [
+      values.filter(v => v > 0).reduce((sum, v) => sum + v, 0),
+      values.filter(v => v < 0).reduce((sum, v) => sum + v, 0),
+    ];
+  });
+}
+
+function valueRange(panels: Panel[], logAxis: boolean, stacked: boolean) {
   const values = panels
-    .flatMap(panel => panel.series.flatMap(series => series.values))
+    .flatMap(panel =>
+      stacked
+        ? stackedTotals(panel)
+        : panel.series.flatMap(series => series.values),
+    )
     .filter((value): value is number => value !== null)
     .filter(value => !logAxis || value > 0);
   return values.length
@@ -131,6 +149,7 @@ export default function transformProps(
     nColumns,
     sharedYAxis,
     logAxis,
+    stack,
     yAxisFormat,
     xAxisTimeFormat,
     orientation,
@@ -171,13 +190,16 @@ export default function transformProps(
       }))
     : builtPanels;
 
+  const isStacked = Boolean(stack) && seriesType === 'bar' && hasSeries;
   const legendHeight = hasSeries ? LEGEND_HEIGHT : 0;
   const columns = Math.max(1, Math.min(nColumns || 1, panels.length || 1));
   const rows = Math.ceil(panels.length / columns);
   const cellWidth = width / columns;
   const cellHeight = rows ? (height - legendHeight) / rows : height;
 
-  const range = sharedYAxis ? valueRange(panels, logAxis) : undefined;
+  const range = sharedYAxis
+    ? valueRange(panels, logAxis, isStacked)
+    : undefined;
   const sharedMin =
     range && seriesType === 'bar' && !logAxis
       ? Math.min(0, range.min)
@@ -249,6 +271,7 @@ export default function transformProps(
         type: seriesType,
         xAxisIndex: index,
         yAxisIndex: index,
+        stack: isStacked ? `panel-${index}` : undefined,
         showSymbol: false,
         connectNulls: false,
         color: colorFn(name, rawFormData.slice_id),

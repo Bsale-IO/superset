@@ -25,8 +25,8 @@ repository (e.g. version `6.0.0-bsale.1` is published as
   category can be read on its own instead of piled into one chart. The Y range
   is shared by default so panels compare; a toggle lets each panel fit its own
   values. An optional "Series by" dimension splits each panel into several
-  series with one shared legend. Bars can be vertical or horizontal, and the
-  value axis can be logarithmic. Panels per row, panel limit, color scheme and
+  series with one shared legend, and their bars can be stacked. Bars can be
+  vertical or horizontal, and the value axis can be logarithmic. Panels per row, panel limit, color scheme and
   axis formats are configurable. Superset 6.0 has no equivalent; 6.1 ships
   Matrixify behind a feature flag still marked as in development. The query
   reuses the timeseries `buildQuery` (pivot by the dimension, metric name

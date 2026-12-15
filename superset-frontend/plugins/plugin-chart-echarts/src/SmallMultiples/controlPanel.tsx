@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { t } from '@superset-ui/core';
+import { ensureIsArray, t } from '@superset-ui/core';
 import {
   ControlPanelConfig,
   ControlPanelsContainerProps,
@@ -120,6 +120,23 @@ const config: ControlPanelConfig = {
               description: t('Orientation of the bars in each panel.'),
               visibility: ({ controls }: ControlPanelsContainerProps) =>
                 controls?.series_type?.value === 'bar',
+            },
+          },
+        ],
+        [
+          {
+            name: 'stack',
+            config: {
+              type: 'CheckboxControl',
+              label: t('Stack series'),
+              renderTrigger: true,
+              default: DEFAULT_FORM_DATA.stack,
+              description: t(
+                'Stack the bars of the "Series by" values inside each panel, so each bar shows the panel total.',
+              ),
+              visibility: ({ controls }: ControlPanelsContainerProps) =>
+                controls?.series_type?.value === 'bar' &&
+                ensureIsArray(controls?.series_by?.value).length > 0,
             },
           },
         ],

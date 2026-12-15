@@ -232,6 +232,11 @@ describe('SmallMultiples transformProps', () => {
     ]);
   });
 
+  it('does not stack the single series of each panel without Series by', () => {
+    const { series } = options(makeProps({ series_type: 'bar', stack: true }));
+    expect(series.every((s: any) => s.stack === undefined)).toBe(true);
+  });
+
   it('renders nothing without data instead of failing', () => {
     const { grid, series } = options(makeProps({}, []));
     expect(grid).toEqual([]);
@@ -336,6 +341,49 @@ describe('SmallMultiples transformProps with series inside each panel', () => {
     );
     expect(title.map((t: any) => t.text)).toEqual(['2', '10']);
     expect(series.map((s: any) => s.name)).toEqual(['Alpha', 'beta']);
+  });
+
+  it('stacks the bars of each panel, never across panels', () => {
+    const { series } = options(props({ series_type: 'bar', stack: true }));
+    expect(series.map((s: any) => s.stack)).toEqual([
+      'panel-0',
+      'panel-0',
+      'panel-1',
+      'panel-2',
+    ]);
+  });
+
+  it('shares the range of the stacked totals, not of each series alone', () => {
+    const { yAxis } = options(
+      makeProps(
+        {
+          metric: 'count',
+          groupby: ['country'],
+          series_by: 'type',
+          series_type: 'bar',
+          stack: true,
+        },
+        [
+          { ds: T1, country: 'Chile', type: 'Store', count: 20 },
+          { ds: T1, country: 'Chile', type: 'Marketplace', count: 15 },
+          { ds: T1, country: 'Peru', type: 'Store', count: -4 },
+          { ds: T1, country: 'Peru', type: 'Marketplace', count: -6 },
+        ],
+      ),
+    );
+    yAxis.forEach((axis: any) => {
+      expect(axis.min).toBe(-10);
+      expect(axis.max).toBe(35);
+    });
+  });
+
+  it('does not stack lines, nor bars unless asked', () => {
+    expect(
+      options(props({ series_type: 'line', stack: true })).series[0].stack,
+    ).toBeUndefined();
+    expect(
+      options(props({ series_type: 'bar' })).series[0].stack,
+    ).toBeUndefined();
   });
 
   it('shares the value range across every series of every panel', () => {
