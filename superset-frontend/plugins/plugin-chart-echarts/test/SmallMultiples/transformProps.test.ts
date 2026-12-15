@@ -167,6 +167,56 @@ describe('SmallMultiples transformProps', () => {
     expect(xAxis[0].axisLabel.formatter(T1)).toBe('2024-01');
   });
 
+  it('lays bars horizontally, with time on the vertical axis and the shared range on the horizontal one', () => {
+    const { xAxis, yAxis, series } = options(
+      makeProps({ series_type: 'bar', orientation: 'horizontal' }),
+    );
+    expect(yAxis[0].type).toBe('time');
+    expect(xAxis[0].type).toBe('value');
+    xAxis.forEach((axis: any) => {
+      expect(axis.min).toBe(-5);
+      expect(axis.max).toBe(400);
+    });
+    expect(series[0].data).toEqual([
+      [10, T1],
+      [20, T2],
+    ]);
+  });
+
+  it('keeps horizontal category bars aligned to their category', () => {
+    const props = makeProps(
+      { x_axis: 'month', series_type: 'bar', orientation: 'horizontal' },
+      [
+        { month: 'Jan', a: 1 },
+        { month: 'Feb', a: 2 },
+      ],
+    );
+    props.queriesData[0].coltypes = [
+      GenericDataType.String,
+      GenericDataType.Numeric,
+    ];
+    const { xAxis, yAxis, series } = options(props);
+    expect(yAxis[0]).toEqual(
+      expect.objectContaining({ type: 'category', data: ['Jan', 'Feb'] }),
+    );
+    expect(xAxis[0].type).toBe('value');
+    expect(series[0].data).toEqual([1, 2]);
+  });
+
+  it('keeps bars vertical by default', () => {
+    const { xAxis, yAxis } = options(makeProps({ series_type: 'bar' }));
+    expect(xAxis[0].type).toBe('time');
+    expect(yAxis[0].type).toBe('value');
+  });
+
+  it('ignores the bar orientation for lines', () => {
+    const { xAxis, yAxis } = options(
+      makeProps({ series_type: 'line', orientation: 'horizontal' }),
+    );
+    expect(xAxis[0].type).toBe('time');
+    expect(yAxis[0].type).toBe('value');
+  });
+
   it('renders nothing without data instead of failing', () => {
     const { grid, series } = options(makeProps({}, []));
     expect(grid).toEqual([]);

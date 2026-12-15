@@ -30,6 +30,7 @@ import {
   EchartsSmallMultiplesChartProps,
   SmallMultiplesTransformedProps,
 } from './types';
+import { OrientationType } from '../Timeseries/types';
 import { getXAxisFormatter } from '../utils/formatters';
 
 const PANEL_TITLE_HEIGHT = 24;
@@ -75,6 +76,7 @@ export default function transformProps(
     sharedYAxis,
     yAxisFormat,
     xAxisTimeFormat,
+    orientation,
   } = { ...DEFAULT_FORM_DATA, ...formData };
   const { data = [], colnames = [], coltypes = [] } = queriesData[0] ?? {};
 
@@ -106,6 +108,29 @@ export default function transformProps(
     return { left, top };
   });
 
+  // Horizontal bars swap the axes, like the timeseries bar chart does.
+  const isHorizontal =
+    seriesType === 'bar' && orientation === OrientationType.Horizontal;
+  const point = (x: unknown, value: unknown) =>
+    isHorizontal ? [value, x] : [x, value];
+  const dimensionAxes = panels.map((_, index) => ({
+    gridIndex: index,
+    type: isTemporal ? 'time' : 'category',
+    ...(isTemporal ? {} : { data: categories }),
+    axisLabel: {
+      hideOverlap: true,
+      ...(isTemporal && xFormatter ? { formatter: xFormatter } : {}),
+    },
+  }));
+  const valueAxes = panels.map((_, index) => ({
+    gridIndex: index,
+    type: 'value',
+    scale: !sharedYAxis && seriesType === 'line',
+    min: sharedMin,
+    max: range?.max,
+    axisLabel: { formatter: yFormatter },
+  }));
+
   const echartOptions: EChartsCoreOption = {
     animation: false,
     useUTC: true,
@@ -126,23 +151,8 @@ export default function transformProps(
       width: cellWidth - PANEL_PADDING.left - PANEL_PADDING.right,
       height: cellHeight - PANEL_TITLE_HEIGHT - PANEL_PADDING.bottom,
     })),
-    xAxis: panels.map((_, index) => ({
-      gridIndex: index,
-      type: isTemporal ? 'time' : 'category',
-      ...(isTemporal ? {} : { data: categories }),
-      axisLabel: {
-        hideOverlap: true,
-        ...(isTemporal && xFormatter ? { formatter: xFormatter } : {}),
-      },
-    })),
-    yAxis: panels.map((_, index) => ({
-      gridIndex: index,
-      type: 'value',
-      scale: !sharedYAxis && seriesType === 'line',
-      min: sharedMin,
-      max: range?.max,
-      axisLabel: { formatter: yFormatter },
-    })),
+    xAxis: isHorizontal ? valueAxes : dimensionAxes,
+    yAxis: isHorizontal ? dimensionAxes : valueAxes,
     series: panels.map(({ name, column }, index) => ({
       name,
       type: seriesType,
@@ -153,7 +163,7 @@ export default function transformProps(
       color: colorFn(name, rawFormData.slice_id),
       data: data.map(row =>
         isTemporal
-          ? [row[xAxisLabel], row[column] ?? null]
+          ? point(row[xAxisLabel], row[column] ?? null)
           : (row[column] ?? null),
       ),
     })),

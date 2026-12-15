@@ -18,12 +18,14 @@
  */
 import { QueryFormData } from '@superset-ui/core';
 import { BaseChartProps, BaseTransformedProps } from '../types';
+import { OrientationType } from '../Timeseries/types';
 
 export type SmallMultiplesSeriesType = 'line' | 'bar';
 
 export type EchartsSmallMultiplesFormData = QueryFormData & {
   colorScheme?: string;
   seriesType: SmallMultiplesSeriesType;
+  orientation: OrientationType;
   nColumns: number;
   sharedYAxis: boolean;
   yAxisFormat?: string;
@@ -32,6 +34,7 @@ export type EchartsSmallMultiplesFormData = QueryFormData & {
 
 export const DEFAULT_FORM_DATA: Partial<EchartsSmallMultiplesFormData> = {
   seriesType: 'line',
+  orientation: OrientationType.Vertical,
   nColumns: 3,
   sharedYAxis: true,
   yAxisFormat: 'SMART_NUMBER',

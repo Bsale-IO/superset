@@ -19,6 +19,7 @@
 import { t } from '@superset-ui/core';
 import {
   ControlPanelConfig,
+  ControlPanelsContainerProps,
   ControlSubSectionHeader,
   D3_TIME_FORMAT_DOCS,
   getStandardizedControls,
@@ -26,6 +27,7 @@ import {
   sharedControls,
 } from '@superset-ui/chart-controls';
 import { DEFAULT_FORM_DATA } from './types';
+import { OrientationType } from '../Timeseries/types';
 
 const config: ControlPanelConfig = {
   controlPanelSections: [
@@ -86,6 +88,24 @@ const config: ControlPanelConfig = {
                 ['bar', t('Bar')],
               ],
               description: t('How each panel draws its series.'),
+            },
+          },
+        ],
+        [
+          {
+            name: 'orientation',
+            config: {
+              type: 'RadioButtonControl',
+              label: t('Bar orientation'),
+              renderTrigger: true,
+              default: DEFAULT_FORM_DATA.orientation,
+              options: [
+                [OrientationType.Vertical, t('Vertical')],
+                [OrientationType.Horizontal, t('Horizontal')],
+              ],
+              description: t('Orientation of the bars in each panel.'),
+              visibility: ({ controls }: ControlPanelsContainerProps) =>
+                controls?.series_type?.value === 'bar',
             },
           },
         ],
