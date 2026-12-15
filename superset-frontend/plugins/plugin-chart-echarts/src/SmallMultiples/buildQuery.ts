@@ -28,7 +28,7 @@ import buildTimeseriesQuery from '../Timeseries/buildQuery';
  * panel does not expose are cleared: a saved or API-supplied form data could
  * still carry them, and each would add columns drawn as spurious panels.
  *
- * With "Series by" set, each panel splits into several series. The pivot
+ * With "Series by" and "Panels by" both set, each panel splits into several series. The pivot
  * would join both values into one column name that cannot be split back
  * safely (a value may contain a comma), so the query returns plain rows of
  * time, panel, series and value instead, and the chart groups them. The
@@ -37,6 +37,8 @@ import buildTimeseriesQuery from '../Timeseries/buildQuery';
  */
 export default function buildQuery(formData: QueryFormData) {
   const seriesBy = ensureIsArray(formData.series_by).slice(0, 1);
+  const hasSeries =
+    seriesBy.length > 0 && ensureIsArray(formData.groupby).length > 0;
   const context = buildTimeseriesQuery({
     ...formData,
     metrics: ensureIsArray(formData.metric),
@@ -49,7 +51,7 @@ export default function buildQuery(formData: QueryFormData) {
     forecastEnabled: false,
     x_axis_sort: undefined,
   });
-  if (seriesBy.length === 0) return context;
+  if (!hasSeries) return context;
   return {
     ...context,
     queries: context.queries.map<QueryObject>(query => ({

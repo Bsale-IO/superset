@@ -27,10 +27,11 @@ repository (e.g. version `6.0.0-bsale.1` is published as
   values. An optional "Series by" dimension splits each panel into several
   series with one shared legend. Bars can be vertical or horizontal, and the
   value axis can be logarithmic. Panels per row, panel limit, color scheme and
-  axis formats are configurable. Superset 6.0 has no equivalent; 6.1 ships Matrixify behind a
-  feature flag still marked as in development. The query reuses the
-  timeseries `buildQuery` (pivot by the dimension, metric name truncated), so
-  no backend change is needed.
+  axis formats are configurable. Superset 6.0 has no equivalent; 6.1 ships
+  Matrixify behind a feature flag still marked as in development. The query
+  reuses the timeseries `buildQuery` (pivot by the dimension, metric name
+  truncated; without the pivot when "Series by" is set, so the chart groups the
+  rows itself), so no backend change is needed.
 
 ## [6.0.0-bsale.6] - 2026-08-04
 

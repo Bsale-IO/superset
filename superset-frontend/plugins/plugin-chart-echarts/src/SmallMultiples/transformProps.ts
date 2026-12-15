@@ -47,7 +47,12 @@ type Panel = { name: string; series: Series[] };
 const label = (value: DataRecordValue) =>
   value === null || value === undefined ? NULL_STRING : String(value);
 const ascending = (a: DataRecordValue, b: DataRecordValue) =>
-  String(a ?? '').localeCompare(String(b ?? ''), undefined, { numeric: true });
+  typeof a === 'number' && typeof b === 'number'
+    ? a - b
+    : String(a ?? '').localeCompare(String(b ?? ''), undefined, {
+        numeric: true,
+        sensitivity: 'base',
+      });
 const numeric = (value: DataRecordValue) =>
   typeof value === 'number' ? value : null;
 
@@ -96,9 +101,9 @@ function groupedPanels(
       row[columns.metric],
     );
   });
-  return [...byPanel.keys()].sort().map(name => ({
+  return [...byPanel.keys()].sort(ascending).map(name => ({
     name,
-    series: [...byPanel.get(name)!.keys()].sort().map(series => ({
+    series: [...byPanel.get(name)!.keys()].sort(ascending).map(series => ({
       name: series,
       values: byPanel.get(name)!.get(series)!,
     })),

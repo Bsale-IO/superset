@@ -304,6 +304,40 @@ describe('SmallMultiples transformProps with series inside each panel', () => {
     expect(grid[0].top).toBeGreaterThan(title[0].top);
   });
 
+  it('orders numeric x values, decimals and negatives included, by value', () => {
+    const props = makeProps(
+      { metric: 'count', groupby: ['country'], series_by: 'type' },
+      [
+        { x: 1.5, country: 'Chile', type: 'Store', count: 1 },
+        { x: -10, country: 'Chile', type: 'Store', count: 2 },
+        { x: 1.25, country: 'Chile', type: 'Store', count: 3 },
+        { x: -3, country: 'Chile', type: 'Store', count: 4 },
+      ],
+    );
+    props.formData.xAxis = 'x';
+    (props as any).rawFormData.x_axis = 'x';
+    props.queriesData[0].coltypes = [
+      GenericDataType.Numeric,
+      GenericDataType.String,
+      GenericDataType.String,
+      GenericDataType.Numeric,
+    ];
+    const { xAxis, series } = options(props);
+    expect(xAxis[0].data).toEqual([-10, -3, 1.25, 1.5]);
+    expect(series[0].data).toEqual([2, 4, 3, 1]);
+  });
+
+  it('orders panel and series names naturally, numbers by value and ignoring case', () => {
+    const { title, series } = options(
+      makeProps({ metric: 'count', groupby: ['country'], series_by: 'type' }, [
+        { ds: T1, country: '10', type: 'beta', count: 1 },
+        { ds: T1, country: '2', type: 'Alpha', count: 1 },
+      ]),
+    );
+    expect(title.map((t: any) => t.text)).toEqual(['2', '10']);
+    expect(series.map((s: any) => s.name)).toEqual(['Alpha', 'beta']);
+  });
+
   it('shares the value range across every series of every panel', () => {
     const { yAxis } = options(props());
     yAxis.forEach((axis: any) => {

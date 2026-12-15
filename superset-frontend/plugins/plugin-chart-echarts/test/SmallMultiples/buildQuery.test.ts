@@ -81,6 +81,18 @@ describe('SmallMultiples buildQuery', () => {
     expect(query.post_processing ?? []).toEqual([]);
   });
 
+  it('keeps the pivoted query when Series by is set without Panels by', () => {
+    const [query] = buildQuery({
+      ...formData,
+      groupby: [],
+      series_by: 'type',
+    }).queries;
+    expect(query.columns).toEqual([
+      expect.objectContaining({ sqlExpression: 'ds' }),
+    ]);
+    expect(query.post_processing?.length).toBeGreaterThan(0);
+  });
+
   it('limits the number of panels, not the panel and series combinations', () => {
     const [query] = buildQuery({
       ...formData,
