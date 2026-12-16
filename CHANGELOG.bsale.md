@@ -17,6 +17,8 @@ repository (e.g. version `6.0.0-bsale.1` is published as
 
 ## [Unreleased]
 
+## [6.0.0-bsale.8] - 2026-12-16
+
 ### Added
 
 - **small-multiples**: "Axis labels on outer panels only", on by default. An
