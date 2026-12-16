@@ -394,3 +394,93 @@ describe('SmallMultiples transformProps with series inside each panel', () => {
     });
   });
 });
+
+describe('SmallMultiples transformProps axis labels on outer panels', () => {
+  const T3 = 1709251200000; // 2024-03-01
+  const five = [
+    { ds: T1, a: 1, b: 2, c: 3, d: 4, e: 5 },
+    { ds: T2, a: 6, b: 7, c: 8, d: 9, e: 10 },
+    { ds: T3, a: 2, b: 3, c: 4, d: 5, e: 6 },
+  ];
+  const shown = (axis: any) => axis.axisLabel?.show !== false;
+
+  it('labels the left axis only on the first column and the bottom axis only on the lowest panel of each column', () => {
+    const { xAxis, yAxis } = options(makeProps({ n_columns: 3 }, five));
+    // 5 panels in 3 columns: 0 1 2 / 3 4
+    expect(yAxis.map(shown)).toEqual([true, false, false, true, false]);
+    expect(xAxis.map(shown)).toEqual([false, false, true, true, true]);
+  });
+
+  it('keeps the value labels on every panel when each panel has its own scale', () => {
+    const { xAxis, yAxis } = options(
+      makeProps({ n_columns: 3, shared_y_axis: false }, five),
+    );
+    expect(yAxis.every(shown)).toBe(true);
+    expect(xAxis.map(shown)).toEqual([false, false, true, true, true]);
+  });
+
+  it('labels every panel when the option is off, as before', () => {
+    const { xAxis, yAxis } = options(
+      makeProps({ n_columns: 3, outer_axis_labels: false }, five),
+    );
+    expect(yAxis.every(shown)).toBe(true);
+    expect(xAxis.every(shown)).toBe(true);
+  });
+
+  describe('horizontal category bars with long labels', () => {
+    const rows = [
+      { industry: 'TECNOLOGIA Y ELECTRONICA', t1: 10, t2: 20, t3: 30, t4: 40 },
+      { industry: 'AGRO Y CULTIVO', t1: 5, t2: 6, t3: 7, t4: 8 },
+    ];
+    const horizontal = (extra: Record<string, unknown> = {}) => {
+      const props = makeProps(
+        {
+          x_axis: 'industry',
+          series_type: 'bar',
+          orientation: 'horizontal',
+          n_columns: 4,
+          ...extra,
+        },
+        rows,
+      );
+      props.queriesData[0].coltypes = [
+        GenericDataType.String,
+        ...Array(4).fill(GenericDataType.Numeric),
+      ];
+      return options(props);
+    };
+
+    it('drops the last value label of each panel so it does not run into the next panel', () => {
+      const { xAxis } = horizontal();
+      expect(
+        xAxis.every((axis: any) => axis.axisLabel.showMaxLabel === false),
+      ).toBe(true);
+    });
+
+    it('shows the category names once, on the first column', () => {
+      const { yAxis } = horizontal();
+      expect(yAxis.map(shown)).toEqual([true, false, false, false]);
+    });
+
+    it('reserves room for the longest name once, so it is not cut and every panel keeps the same width', () => {
+      const { grid, yAxis } = horizontal();
+      const longest = 'TECNOLOGIA Y ELECTRONICA'.length;
+      expect(grid[0].left).toBeGreaterThan(longest * 5);
+      expect(new Set(grid.map((g: any) => g.width)).size).toBe(1);
+      expect(grid[1].left - grid[0].left).toBeLessThan(
+        grid[0].left + grid[0].width,
+      );
+      expect(yAxis[0].axisLabel.width).toBeLessThanOrEqual(grid[0].left);
+      expect(yAxis[0].axisLabel.overflow).toBe('truncate');
+    });
+
+    it('still makes room for the names in every panel when the option is off', () => {
+      const { grid, yAxis } = horizontal({ outer_axis_labels: false });
+      grid.forEach((g: any, i: number) => {
+        expect(g.left - i * (900 / 4)).toBeGreaterThan(56);
+      });
+      expect(yAxis.every((axis: any) => axis.axisLabel.show)).toBe(true);
+      expect(yAxis[0].axisLabel.overflow).toBe('truncate');
+    });
+  });
+});

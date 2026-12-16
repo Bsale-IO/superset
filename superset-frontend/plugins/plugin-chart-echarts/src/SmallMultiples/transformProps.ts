@@ -39,7 +39,15 @@ import { NULL_STRING } from '../constants';
 
 const PANEL_TITLE_HEIGHT = 24;
 const LEGEND_HEIGHT = 28;
-const PANEL_PADDING = { left: 56, right: 16, bottom: 28 };
+const PANEL_GAP = 16;
+const BOTTOM_LABEL_HEIGHT = 20;
+const INNER_ROW_GAP = 8;
+// Rough width of one label character at the axis font size, to size the
+// room for the left labels without measuring text in the browser.
+const LABEL_CHAR_WIDTH = 6.5;
+const LABEL_MARGIN = 12;
+const MIN_LABEL_WIDTH = 32;
+const MAX_LABEL_SHARE = 0.35;
 
 type Series = { name: string; values: (number | null)[] };
 type Panel = { name: string; series: Series[] };
@@ -150,6 +158,7 @@ export default function transformProps(
     sharedYAxis,
     logAxis,
     stack,
+    outerAxisLabels,
     yAxisFormat,
     xAxisTimeFormat,
     orientation,
@@ -194,8 +203,6 @@ export default function transformProps(
   const legendHeight = hasSeries ? LEGEND_HEIGHT : 0;
   const columns = Math.max(1, Math.min(nColumns || 1, panels.length || 1));
   const rows = Math.ceil(panels.length / columns);
-  const cellWidth = width / columns;
-  const cellHeight = rows ? (height - legendHeight) / rows : height;
 
   const range = sharedYAxis
     ? valueRange(panels, logAxis, isStacked)
@@ -209,17 +216,66 @@ export default function transformProps(
   const yFormatter = getNumberFormatter(yAxisFormat);
   const xFormatter = getXAxisFormatter(xAxisTimeFormat);
 
-  const layout = panels.map((_, index) => {
-    const left = (index % columns) * cellWidth;
-    const top = legendHeight + Math.floor(index / columns) * cellHeight;
-    return { left, top };
-  });
-
   // Horizontal bars swap the axes, like the timeseries bar chart does.
   const isHorizontal =
     seriesType === 'bar' && orientation === OrientationType.Horizontal;
   const point = (x: unknown, value: unknown) =>
     isHorizontal ? [value, x] : [x, value];
+
+  /*
+   * An axis that reads the same in every panel is labelled once: the left
+   * one on the first column, the bottom one on the lowest panel of each
+   * column. The category or time axis always reads the same; the value axis
+   * only when the range is shared.
+   */
+  const leftIsShared = isHorizontal || Boolean(sharedYAxis);
+  const bottomIsShared = !isHorizontal || Boolean(sharedYAxis);
+  const hideInnerLeft = Boolean(outerAxisLabels) && leftIsShared;
+  const hideInnerBottom = Boolean(outerAxisLabels) && bottomIsShared;
+  const showsLeft = (index: number) => !hideInnerLeft || index % columns === 0;
+  const showsBottom = (index: number) =>
+    !hideInnerBottom || index + columns >= panels.length;
+
+  const leftLabels = isHorizontal
+    ? isTemporal
+      ? ['0000-00']
+      : xValues.map(label)
+    : panels
+        .flatMap(panel => panel.series.flatMap(series => series.values))
+        .concat(range ? [range.min, range.max] : [])
+        .filter((value): value is number => value !== null)
+        .map(value => yFormatter(value));
+  const cellWidth = width / columns;
+  const labelWidth = Math.round(
+    Math.min(
+      Math.max(
+        MIN_LABEL_WIDTH,
+        Math.max(0, ...leftLabels.map(text => text.length)) * LABEL_CHAR_WIDTH +
+          LABEL_MARGIN,
+      ),
+      (hideInnerLeft ? width : cellWidth) * MAX_LABEL_SHARE,
+    ),
+  );
+  const plotWidth = hideInnerLeft
+    ? (width - labelWidth - columns * PANEL_GAP) / columns
+    : cellWidth - labelWidth - PANEL_GAP;
+  const rowHeight =
+    (height - legendHeight - (hideInnerBottom ? BOTTOM_LABEL_HEIGHT : 0)) /
+    Math.max(rows, 1);
+  const plotHeight =
+    rowHeight -
+    PANEL_TITLE_HEIGHT -
+    (hideInnerBottom ? INNER_ROW_GAP : BOTTOM_LABEL_HEIGHT + INNER_ROW_GAP);
+  const layout = panels.map((_, index) => {
+    const column = index % columns;
+    return {
+      left: hideInnerLeft
+        ? labelWidth + column * (plotWidth + PANEL_GAP)
+        : column * cellWidth + labelWidth,
+      top: legendHeight + Math.floor(index / columns) * rowHeight,
+    };
+  });
+
   const dimensionAxes = panels.map((_, index) => ({
     gridIndex: index,
     type: isTemporal ? 'time' : 'category',
@@ -237,6 +293,29 @@ export default function transformProps(
     max: range?.max,
     axisLabel: { formatter: yFormatter },
   }));
+  const leftAxes = (isHorizontal ? dimensionAxes : valueAxes).map(
+    (axis, index) => ({
+      ...axis,
+      axisLabel: {
+        ...axis.axisLabel,
+        show: showsLeft(index),
+        width: labelWidth - LABEL_MARGIN / 2,
+        overflow: 'truncate',
+      },
+    }),
+  );
+  const bottomAxes = (isHorizontal ? valueAxes : dimensionAxes).map(
+    (axis, index) => ({
+      ...axis,
+      axisLabel: {
+        ...axis.axisLabel,
+        show: showsBottom(index),
+        // Side by side, the last value label of a panel runs into the first
+        // one of the next panel.
+        ...(isHorizontal && columns > 1 ? { showMaxLabel: false } : {}),
+      },
+    }),
+  );
   const seriesNames = [
     ...new Set(panels.flatMap(panel => panel.series.map(s => s.name))),
   ];
@@ -249,7 +328,7 @@ export default function transformProps(
       : { show: false },
     title: panels.map(({ name }, index) => ({
       text: name,
-      left: layout[index].left + PANEL_PADDING.left,
+      left: layout[index].left,
       top: layout[index].top,
       textStyle: {
         fontSize: theme.fontSizeSM,
@@ -258,13 +337,13 @@ export default function transformProps(
       },
     })),
     grid: panels.map((_, index) => ({
-      left: layout[index].left + PANEL_PADDING.left,
+      left: layout[index].left,
       top: layout[index].top + PANEL_TITLE_HEIGHT,
-      width: cellWidth - PANEL_PADDING.left - PANEL_PADDING.right,
-      height: cellHeight - PANEL_TITLE_HEIGHT - PANEL_PADDING.bottom,
+      width: plotWidth,
+      height: plotHeight,
     })),
-    xAxis: isHorizontal ? valueAxes : dimensionAxes,
-    yAxis: isHorizontal ? dimensionAxes : valueAxes,
+    xAxis: bottomAxes,
+    yAxis: leftAxes,
     series: panels.flatMap((panel, index) =>
       panel.series.map(({ name, values }) => ({
         name,

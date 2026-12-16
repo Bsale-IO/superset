@@ -17,6 +17,17 @@ repository (e.g. version `6.0.0-bsale.1` is published as
 
 ## [Unreleased]
 
+### Added
+
+- **small-multiples**: "Axis labels on outer panels only", on by default. An
+  axis that reads the same in every panel is labelled once: the left one on the
+  first column, the bottom one on the lowest panel of each column. The value
+  axis keeps its labels on every panel when each panel has its own scale. The
+  room for the left labels now follows the longest label (truncated with an
+  ellipsis past a third of the width) instead of a fixed 56 px, so long
+  category names in horizontal bars are no longer cut. Side by side, a panel
+  no longer shows its last value label, which ran into the next panel.
+
 ## [6.0.0-bsale.7] - 2026-12-15
 
 ### Added
