@@ -182,6 +182,20 @@ const config: ControlPanelConfig = {
             },
           },
         ],
+        [
+          {
+            name: 'outer_axis_labels',
+            config: {
+              type: 'CheckboxControl',
+              label: t('Axis labels on outer panels only'),
+              renderTrigger: true,
+              default: DEFAULT_FORM_DATA.outerAxisLabels,
+              description: t(
+                'Label an axis once, on the first column or the bottom row, when it reads the same in every panel. The value axis keeps its labels on every panel when each panel has its own scale.',
+              ),
+            },
+          },
+        ],
         ['color_scheme'],
         // eslint-disable-next-line react/jsx-key
         [<ControlSubSectionHeader>{t('X Axis')}</ControlSubSectionHeader>],

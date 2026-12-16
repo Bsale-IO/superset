@@ -30,6 +30,7 @@ export type EchartsSmallMultiplesFormData = QueryFormData & {
   sharedYAxis: boolean;
   logAxis: boolean;
   stack: boolean;
+  outerAxisLabels: boolean;
   seriesBy?: QueryFormColumn | QueryFormColumn[];
   yAxisFormat?: string;
   xAxisTimeFormat?: string;
@@ -42,6 +43,7 @@ export const DEFAULT_FORM_DATA: Partial<EchartsSmallMultiplesFormData> = {
   sharedYAxis: true,
   logAxis: false,
   stack: false,
+  outerAxisLabels: true,
   yAxisFormat: 'SMART_NUMBER',
   xAxisTimeFormat: 'smart_date',
 };
