@@ -419,6 +419,35 @@ describe('SmallMultiples transformProps axis labels on outer panels', () => {
     expect(xAxis.map(shown)).toEqual([false, false, true, true, true]);
   });
 
+  it('never truncates value labels, even in narrow panels', () => {
+    const many = Array.from({ length: 3 }, (_, i) =>
+      Object.fromEntries([
+        ['ds', [T1, T2, T3][i]],
+        ...Array.from({ length: 8 }, (__, p) => [`p${p}`, -12500 + p]),
+      ]),
+    );
+    const { yAxis } = options(
+      makeProps(
+        { n_columns: 8, shared_y_axis: false, y_axis_format: '.3s' },
+        many,
+      ),
+    );
+    yAxis.forEach((axis: any) => {
+      expect(axis.axisLabel.overflow).toBeUndefined();
+      expect(axis.axisLabel.width).toBeUndefined();
+    });
+  });
+
+  it('keeps the plots inside the chart, the last row ending above the bottom labels', () => {
+    const { grid } = options(makeProps({ n_columns: 3 }, five));
+    const right = Math.max(...grid.map((g: any) => g.left + g.width));
+    const bottom = Math.max(...grid.map((g: any) => g.top + g.height));
+    expect(right).toBeCloseTo(900 - 16);
+    expect(bottom).toBeCloseTo(600 - 28);
+    expect(new Set(grid.map((g: any) => Math.round(g.width))).size).toBe(1);
+    expect(new Set(grid.map((g: any) => Math.round(g.height))).size).toBe(1);
+  });
+
   it('labels every panel when the option is off, as before', () => {
     const { xAxis, yAxis } = options(
       makeProps({ n_columns: 3, outer_axis_labels: false }, five),
@@ -450,10 +479,19 @@ describe('SmallMultiples transformProps axis labels on outer panels', () => {
       return options(props);
     };
 
-    it('drops the last value label of each panel so it does not run into the next panel', () => {
+    it('drops the last value label only where a panel to the right could run into it', () => {
       const { xAxis } = horizontal();
+      expect(xAxis.map((axis: any) => axis.axisLabel.showMaxLabel)).toEqual([
+        false,
+        false,
+        false,
+        undefined,
+      ]);
+      const off = horizontal({ outer_axis_labels: false });
       expect(
-        xAxis.every((axis: any) => axis.axisLabel.showMaxLabel === false),
+        off.xAxis.every(
+          (axis: any) => axis.axisLabel.showMaxLabel === undefined,
+        ),
       ).toBe(true);
     });
 
@@ -464,8 +502,9 @@ describe('SmallMultiples transformProps axis labels on outer panels', () => {
 
     it('reserves room for the longest name once, so it is not cut and every panel keeps the same width', () => {
       const { grid, yAxis } = horizontal();
+      // An uppercase character is about 7.5 px wide at the axis font size.
       const longest = 'TECNOLOGIA Y ELECTRONICA'.length;
-      expect(grid[0].left).toBeGreaterThan(longest * 5);
+      expect(yAxis[0].axisLabel.width).toBeGreaterThanOrEqual(longest * 7.5);
       expect(new Set(grid.map((g: any) => g.width)).size).toBe(1);
       expect(grid[1].left - grid[0].left).toBeLessThan(
         grid[0].left + grid[0].width,

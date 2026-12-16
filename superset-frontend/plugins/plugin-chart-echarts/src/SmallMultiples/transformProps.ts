@@ -42,9 +42,18 @@ const LEGEND_HEIGHT = 28;
 const PANEL_GAP = 16;
 const BOTTOM_LABEL_HEIGHT = 20;
 const INNER_ROW_GAP = 8;
-// Rough width of one label character at the axis font size, to size the
-// room for the left labels without measuring text in the browser.
+// Rough width of a label character at the 12 px axis font, to size the room
+// for the left labels without measuring text in the browser. Uppercase is
+// wider, and category names here are often uppercase.
 const LABEL_CHAR_WIDTH = 6.5;
+const LABEL_UPPER_CHAR_WIDTH = 8;
+const textWidth = (text: string) =>
+  [...text].reduce(
+    (sum, char) =>
+      sum +
+      (char !== char.toLowerCase() ? LABEL_UPPER_CHAR_WIDTH : LABEL_CHAR_WIDTH),
+    0,
+  );
 const LABEL_MARGIN = 12;
 const MIN_LABEL_WIDTH = 32;
 const MAX_LABEL_SHARE = 0.35;
@@ -236,24 +245,44 @@ export default function transformProps(
   const showsBottom = (index: number) =>
     !hideInnerBottom || index + columns >= panels.length;
 
-  const leftLabels = isHorizontal
-    ? isTemporal
-      ? ['0000-00']
-      : xValues.map(label)
-    : panels
-        .flatMap(panel => panel.series.flatMap(series => series.values))
-        .concat(range ? [range.min, range.max] : [])
-        .filter((value): value is number => value !== null)
-        .map(value => yFormatter(value));
+  // Only the widest labels matter: the axis ends, not every data point.
+  const valueExtremes = () => {
+    const values = panels
+      .flatMap(panel =>
+        isStacked
+          ? stackedTotals(panel)
+          : panel.series.flatMap(series => series.values),
+      )
+      .filter((value): value is number => value !== null);
+    if (values.length === 0) return [];
+    const ends = values.reduce(
+      ([min, max], value) => [Math.min(min, value), Math.max(max, value)],
+      [Infinity, -Infinity],
+    );
+    return [...ends, ...(seriesType === 'bar' ? [0] : [])].map(value =>
+      yFormatter(value),
+    );
+  };
+  const dimensionLabels = () => {
+    if (!isTemporal) return xValues.map(label);
+    const ends = [xValues[0], xValues[xValues.length - 1]];
+    return xFormatter
+      ? ends.map(value => String(xFormatter(value as number)))
+      : ['0000-00'];
+  };
+  const leftLabels = isHorizontal ? dimensionLabels() : valueExtremes();
   const cellWidth = width / columns;
+  const widestLabel = leftLabels.reduce(
+    (widest, text) => Math.max(widest, textWidth(text)),
+    0,
+  );
   const labelWidth = Math.round(
-    Math.min(
-      Math.max(
-        MIN_LABEL_WIDTH,
-        Math.max(0, ...leftLabels.map(text => text.length)) * LABEL_CHAR_WIDTH +
-          LABEL_MARGIN,
+    Math.max(
+      MIN_LABEL_WIDTH,
+      Math.min(
+        widestLabel + LABEL_MARGIN,
+        (hideInnerLeft ? width : cellWidth) * MAX_LABEL_SHARE,
       ),
-      (hideInnerLeft ? width : cellWidth) * MAX_LABEL_SHARE,
     ),
   );
   const plotWidth = hideInnerLeft
@@ -293,14 +322,17 @@ export default function transformProps(
     max: range?.max,
     axisLabel: { formatter: yFormatter },
   }));
+  // Category names past the room are cut with an ellipsis; a number never
+  // is, since a truncated value reads as a different value.
   const leftAxes = (isHorizontal ? dimensionAxes : valueAxes).map(
     (axis, index) => ({
       ...axis,
       axisLabel: {
         ...axis.axisLabel,
         show: showsLeft(index),
-        width: labelWidth - LABEL_MARGIN / 2,
-        overflow: 'truncate',
+        ...(isHorizontal
+          ? { width: labelWidth - LABEL_MARGIN / 2, overflow: 'truncate' }
+          : {}),
       },
     }),
   );
@@ -312,7 +344,9 @@ export default function transformProps(
         show: showsBottom(index),
         // Side by side, the last value label of a panel runs into the first
         // one of the next panel.
-        ...(isHorizontal && columns > 1 ? { showMaxLabel: false } : {}),
+        ...(isHorizontal && hideInnerLeft && index % columns !== columns - 1
+          ? { showMaxLabel: false }
+          : {}),
       },
     }),
   );
