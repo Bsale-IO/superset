@@ -184,9 +184,36 @@ export default function transformProps(
   const [panelBy] = ensureIsArray(rawFormData.groupby);
   const hasSeries = Boolean(seriesBy && panelBy);
 
+  /*
+   * "X-Axis Sort By" orders a categorical axis the same way in every panel:
+   * by the axis values themselves, or by a measure from the sort query.
+   * Values the sort query did not return go last.
+   */
+  const sortBy = isTemporal ? undefined : rawFormData.x_axis_sort;
+  const sortSign = rawFormData.x_axis_sort_asc === false ? -1 : 1;
+  const sortRank = new Map(
+    (queriesData[1]?.data ?? []).map(row => [
+      row[xAxisLabel],
+      row[String(sortBy)],
+    ]),
+  );
+  const byAxisSort = (a: DataRecordValue, b: DataRecordValue) => {
+    if (sortBy === xAxisLabel) return sortSign * ascending(a, b);
+    const [rankA, rankB] = [sortRank.get(a), sortRank.get(b)];
+    if (rankA === undefined || rankA === null) return rankB == null ? 0 : 1;
+    if (rankB === undefined || rankB === null) return -1;
+    return sortSign * ascending(rankA, rankB);
+  };
+  const sortsAxis =
+    Boolean(sortBy) && (sortBy === xAxisLabel || sortRank.size > 0);
+
   const xValues = hasSeries
-    ? [...new Set(data.map(row => row[xAxisLabel]))].sort(ascending)
+    ? [...new Set(data.map(row => row[xAxisLabel]))].sort(
+        sortsAxis ? byAxisSort : ascending,
+      )
     : data.map(row => row[xAxisLabel]);
+  if (sortsAxis && !hasSeries) xValues.sort(byAxisSort);
+  const rowOrder = new Map(xValues.map((x, index) => [x, index]));
   const builtPanels = hasSeries
     ? groupedPanels(data, xValues, {
         x: xAxisLabel,
@@ -194,7 +221,17 @@ export default function transformProps(
         series: getColumnLabel(seriesBy),
         metric: metricLabel,
       })
-    : pivotedPanels(data, xAxisLabel, metricLabel);
+    : pivotedPanels(
+        sortsAxis
+          ? [...data].sort(
+              (a, b) =>
+                (rowOrder.get(a[xAxisLabel]) ?? 0) -
+                (rowOrder.get(b[xAxisLabel]) ?? 0),
+            )
+          : data,
+        xAxisLabel,
+        metricLabel,
+      );
   // A logarithmic axis cannot place zero or negative values: leave them as gaps.
   const panels = logAxis
     ? builtPanels.map(panel => ({

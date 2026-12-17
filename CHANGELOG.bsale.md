@@ -17,6 +17,16 @@ repository (e.g. version `6.0.0-bsale.1` is published as
 
 ## [Unreleased]
 
+### Added
+
+- **small-multiples**: "X-Axis Sort By" and "X-Axis Sort Ascending" ("Y-Axis"
+  with horizontal bars) for a categorical axis, the same controls the bar chart
+  has. The axis can be sorted by its own values (numbers inside text in numeric
+  order) or by the chart metric or the "Sort query by" measure, such as a
+  helper `min(...)` that puts value ranges in order. A measure is computed in a
+  second query over all panels, so every panel shows the axis in the same
+  order; values that query does not return go last.
+
 ## [6.0.0-bsale.8] - 2026-12-16
 
 ### Added

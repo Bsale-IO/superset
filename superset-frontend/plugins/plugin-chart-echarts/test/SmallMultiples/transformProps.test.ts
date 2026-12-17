@@ -523,3 +523,95 @@ describe('SmallMultiples transformProps axis labels on outer panels', () => {
     });
   });
 });
+
+describe('SmallMultiples transformProps base axis sort', () => {
+  const buckets = [
+    { bucket: '1K-5K', a: 1, b: 2 },
+    { bucket: '10K-25K', a: 3, b: 4 },
+    { bucket: '< 1K', a: 5, b: 6 },
+  ];
+  const ranks = [
+    { bucket: '< 1K', _orden: 0 },
+    { bucket: '1K-5K', _orden: 1000 },
+    { bucket: '10K-25K', _orden: 10000 },
+  ];
+  const sorted = (
+    formData: Record<string, unknown>,
+    data: Record<string, unknown>[] = buckets,
+    sortRows?: Record<string, unknown>[],
+  ) => {
+    const props = makeProps(
+      { x_axis: 'bucket', series_type: 'bar', ...formData },
+      data,
+    );
+    props.queriesData[0].coltypes = props.queriesData[0].colnames.map(
+      (name: string) =>
+        name === 'bucket' || name === 'tier'
+          ? GenericDataType.String
+          : GenericDataType.Numeric,
+    );
+    if (sortRows) props.queriesData[1] = { data: sortRows } as any;
+    return options(props);
+  };
+
+  it('orders the axis by the sort measure in every panel', () => {
+    const { xAxis, series } = sorted(
+      { x_axis_sort: '_orden', x_axis_sort_asc: true },
+      buckets,
+      ranks,
+    );
+    xAxis.forEach((axis: any) =>
+      expect(axis.data).toEqual(['< 1K', '1K-5K', '10K-25K']),
+    );
+    expect(series[0].data).toEqual([5, 1, 3]);
+    expect(series[1].data).toEqual([6, 2, 4]);
+  });
+
+  it('orders descending when ascending is off', () => {
+    const { xAxis, series } = sorted(
+      { x_axis_sort: '_orden', x_axis_sort_asc: false },
+      buckets,
+      ranks,
+    );
+    expect(xAxis[0].data).toEqual(['10K-25K', '1K-5K', '< 1K']);
+    expect(series[0].data).toEqual([3, 1, 5]);
+  });
+
+  it('orders by the axis values themselves, numbers inside text in numeric order', () => {
+    const { xAxis } = sorted({ x_axis_sort: 'bucket', x_axis_sort_asc: true }, [
+      { bucket: 'b10', a: 1 },
+      { bucket: 'b2', a: 2 },
+      { bucket: 'a', a: 3 },
+    ]);
+    expect(xAxis[0].data).toEqual(['a', 'b2', 'b10']);
+  });
+
+  it('puts axis values the sort query did not return at the end', () => {
+    const { xAxis } = sorted(
+      { x_axis_sort: '_orden', x_axis_sort_asc: false },
+      buckets,
+      [ranks[0], ranks[1]],
+    );
+    expect(xAxis[0].data).toEqual(['1K-5K', '< 1K', '10K-25K']);
+  });
+
+  it('applies the same order when panels split into series', () => {
+    const rows = [
+      { bucket: '10K-25K', country: 'CL', tier: 't1', sum__num: 3 },
+      { bucket: '< 1K', country: 'CL', tier: 't1', sum__num: 5 },
+      { bucket: '1K-5K', country: 'CL', tier: 't1', sum__num: 1 },
+    ];
+    const { xAxis, series } = sorted(
+      { x_axis_sort: '_orden', x_axis_sort_asc: false, series_by: ['tier'] },
+      rows,
+      ranks,
+    );
+    expect(xAxis[0].data).toEqual(['10K-25K', '1K-5K', '< 1K']);
+    expect(series[0].data).toEqual([3, 1, 5]);
+  });
+
+  it('keeps the data order when no sort is chosen', () => {
+    const { xAxis } = sorted({});
+    expect(xAxis[0].data).toEqual(['1K-5K', '10K-25K', '< 1K']);
+  });
+});
