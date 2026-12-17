@@ -16,7 +16,13 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { ensureIsArray, QueryFormData, QueryObject } from '@superset-ui/core';
+import {
+  ensureIsArray,
+  getMetricLabel,
+  QueryFormData,
+  QueryFormMetric,
+  QueryObject,
+} from '@superset-ui/core';
 import buildTimeseriesQuery from '../Timeseries/buildQuery';
 
 /**
@@ -34,6 +40,11 @@ import buildTimeseriesQuery from '../Timeseries/buildQuery';
  * time, panel, series and value instead, and the chart groups them. The
  * series limit still ranks the panel dimension only, so "Panel limit" keeps
  * limiting panels rather than panel and series combinations.
+ *
+ * Sorting the base axis by a measure ("X-Axis Sort By") adds a second query:
+ * that measure per axis value over all panels. One order for the whole chart
+ * keeps every panel aligned, and the measure is computed over all the data,
+ * so `min(...)` of a bucket is the bucket's own minimum, not one panel's.
  */
 export default function buildQuery(formData: QueryFormData) {
   const seriesBy = ensureIsArray(formData.series_by).slice(0, 1);
@@ -51,13 +62,27 @@ export default function buildQuery(formData: QueryFormData) {
     forecastEnabled: false,
     x_axis_sort: undefined,
   });
-  if (!hasSeries) return context;
-  return {
-    ...context,
-    queries: context.queries.map<QueryObject>(query => ({
-      ...query,
-      columns: [...(query.columns ?? []), ...seriesBy],
-      post_processing: [],
-    })),
+  const queries = hasSeries
+    ? context.queries.map<QueryObject>(query => ({
+        ...query,
+        columns: [...(query.columns ?? []), ...seriesBy],
+        post_processing: [],
+      }))
+    : context.queries;
+  const sortMetric = [formData.metric, formData.timeseries_limit_metric]
+    .filter((metric): metric is QueryFormMetric => Boolean(metric))
+    .find(metric => getMetricLabel(metric) === formData.x_axis_sort);
+  if (!sortMetric) return { ...context, queries };
+  const [main] = queries;
+  const sortQuery: QueryObject = {
+    ...main,
+    columns: (main.columns ?? []).slice(0, 1),
+    metrics: [sortMetric],
+    orderby: [[sortMetric, formData.x_axis_sort_asc !== false]],
+    series_columns: [],
+    series_limit: 0,
+    series_limit_metric: undefined,
+    post_processing: [],
   };
+  return { ...context, queries: [...queries, sortQuery] };
 }

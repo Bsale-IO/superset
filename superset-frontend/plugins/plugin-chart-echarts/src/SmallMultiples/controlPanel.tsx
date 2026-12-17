@@ -16,13 +16,24 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { ensureIsArray, t } from '@superset-ui/core';
+import {
+  ensureIsArray,
+  getColumnLabel,
+  getMetricLabel,
+  QueryFormColumn,
+  QueryFormMetric,
+  t,
+} from '@superset-ui/core';
 import {
   ControlPanelConfig,
   ControlPanelsContainerProps,
+  ControlPanelState,
+  ControlState,
   ControlSubSectionHeader,
   D3_TIME_FORMAT_DOCS,
   getStandardizedControls,
+  isDataset,
+  isTemporalColumn,
   sections,
   sharedControls,
 } from '@superset-ui/chart-controls';
@@ -81,6 +92,85 @@ const config: ControlPanelConfig = {
         ],
         ['timeseries_limit_metric'],
         ['order_desc'],
+        [
+          {
+            name: 'x_axis_sort',
+            config: {
+              // The stock sort control: it clears a value that is no longer
+              // one of the options, so a stale sort never sends its query.
+              type: 'XAxisSortControl',
+              label: (state: ControlPanelState) =>
+                state.form_data?.orientation === OrientationType.Horizontal
+                  ? t('Y-Axis Sort By')
+                  : t('X-Axis Sort By'),
+              description: t(
+                'Decides which column or measure to sort the base axis by.',
+              ),
+              clearable: true,
+              shouldMapStateToProps: () => true,
+              mapStateToProps: (
+                state: ControlPanelState,
+                controlState: ControlState,
+              ) => {
+                const { controls, datasource } = state;
+                const dataset = isDataset(datasource) ? datasource : undefined;
+                const xAxis = controls?.x_axis?.value as QueryFormColumn;
+                const metrics = [
+                  controls?.metric?.value,
+                  controls?.timeseries_limit_metric?.value,
+                ].filter(Boolean) as QueryFormMetric[];
+                const labels = [
+                  ...(xAxis ? [getColumnLabel(xAxis)] : []),
+                  ...metrics.map(getMetricLabel),
+                ];
+                const options = [...new Set(labels)].map(value => ({
+                  value,
+                  label: dataset?.verbose_map?.[value] || value,
+                }));
+                const isTemporalAxis =
+                  Boolean(xAxis) &&
+                  isTemporalColumn(
+                    getColumnLabel(xAxis),
+                    controls?.datasource?.datasource,
+                  );
+                return {
+                  options,
+                  shouldReset:
+                    controlState.value !== undefined &&
+                    controlState.value !== null &&
+                    (isTemporalAxis ||
+                      !options.some(
+                        option => option.value === controlState.value,
+                      )),
+                };
+              },
+              visibility: ({ controls }: ControlPanelsContainerProps) =>
+                Boolean(controls?.x_axis?.value) &&
+                !isTemporalColumn(
+                  getColumnLabel(controls.x_axis.value as QueryFormColumn),
+                  controls?.datasource?.datasource,
+                ),
+            },
+          },
+        ],
+        [
+          {
+            name: 'x_axis_sort_asc',
+            config: {
+              type: 'CheckboxControl',
+              label: (state: ControlPanelState) =>
+                state.form_data?.orientation === OrientationType.Horizontal
+                  ? t('Y-Axis Sort Ascending')
+                  : t('X-Axis Sort Ascending'),
+              default: true,
+              description: t(
+                'Whether to sort ascending or descending on the base Axis.',
+              ),
+              visibility: ({ controls }: ControlPanelsContainerProps) =>
+                Boolean(controls?.x_axis_sort?.value),
+            },
+          },
+        ],
         ['row_limit'],
       ],
     },

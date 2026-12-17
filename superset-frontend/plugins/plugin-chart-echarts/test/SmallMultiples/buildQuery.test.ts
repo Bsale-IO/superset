@@ -120,4 +120,72 @@ describe('SmallMultiples buildQuery', () => {
       ]),
     );
   });
+
+  describe('base axis sort', () => {
+    const orden = {
+      expressionType: 'SQL',
+      sqlExpression: 'min(avg_monthly_sales)',
+      label: '_orden',
+    };
+    const categorical: SqlaFormData = {
+      ...formData,
+      x_axis: 'bucket',
+      time_grain_sqla: undefined,
+      timeseries_limit_metric: orden as any,
+    };
+
+    it('asks for the sort measure per axis value over all panels, in a second query', () => {
+      const { queries } = buildQuery({
+        ...categorical,
+        x_axis_sort: '_orden',
+        x_axis_sort_asc: false,
+      });
+      expect(queries).toHaveLength(2);
+      const [main, sort] = queries;
+      expect(main.series_columns).toEqual(['country']);
+      expect(sort.columns).toEqual([main.columns?.[0]]);
+      expect(sort.metrics).toEqual([orden]);
+      expect(sort.orderby).toEqual([[orden, false]]);
+      expect(sort.series_columns).toEqual([]);
+      expect(sort.series_limit).toBe(0);
+      expect(sort.series_limit_metric).toBeUndefined();
+      expect(sort.post_processing).toEqual([]);
+    });
+
+    it('measures the sort under the same filters as the chart', () => {
+      const filter = { col: 'country', op: 'IN', val: ['CL'] };
+      const [main, sort] = buildQuery({
+        ...categorical,
+        x_axis_sort: '_orden',
+        adhoc_filters: [
+          {
+            expressionType: 'SIMPLE',
+            subject: 'country',
+            operator: 'IN',
+            comparator: ['CL'],
+            clause: 'WHERE',
+          },
+        ],
+      } as any).queries;
+      expect(main.filters).toEqual([filter]);
+      expect(sort.filters).toEqual(main.filters);
+      expect(sort.extras).toEqual(main.extras);
+    });
+
+    it('can sort by the chart metric too', () => {
+      const [, sort] = buildQuery({
+        ...categorical,
+        x_axis_sort: 'sum__num',
+        x_axis_sort_asc: true,
+      }).queries;
+      expect(sort.metrics).toEqual(['sum__num']);
+    });
+
+    it('needs no second query to sort by the axis values themselves', () => {
+      expect(
+        buildQuery({ ...categorical, x_axis_sort: 'bucket' }).queries,
+      ).toHaveLength(1);
+      expect(buildQuery(categorical).queries).toHaveLength(1);
+    });
+  });
 });
