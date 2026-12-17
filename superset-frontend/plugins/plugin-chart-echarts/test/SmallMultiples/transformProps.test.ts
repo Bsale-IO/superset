@@ -610,6 +610,28 @@ describe('SmallMultiples transformProps base axis sort', () => {
     expect(series[0].data).toEqual([3, 1, 5]);
   });
 
+  it('gives every panel the same order when panels split into series', () => {
+    const rows = [
+      { bucket: '< 1K', country: 'CL', tier: 't1', sum__num: 1 },
+      { bucket: '10K-25K', country: 'CL', tier: 't1', sum__num: 2 },
+      { bucket: '1K-5K', country: 'PE', tier: 't1', sum__num: 3 },
+      { bucket: '< 1K', country: 'PE', tier: 't2', sum__num: 4 },
+    ];
+    const { xAxis, series } = sorted(
+      { x_axis_sort: '_orden', x_axis_sort_asc: false, series_by: ['tier'] },
+      rows,
+      ranks,
+    );
+    xAxis.forEach((axis: any) =>
+      expect(axis.data).toEqual(['10K-25K', '1K-5K', '< 1K']),
+    );
+    const byPanel = (index: number, name: string) =>
+      series.find((s: any) => s.xAxisIndex === index && s.name === name).data;
+    expect(byPanel(0, 't1')).toEqual([2, null, 1]);
+    expect(byPanel(1, 't1')).toEqual([null, 3, null]);
+    expect(byPanel(1, 't2')).toEqual([null, null, 4]);
+  });
+
   it('keeps the data order when no sort is chosen', () => {
     const { xAxis } = sorted({});
     expect(xAxis[0].data).toEqual(['1K-5K', '10K-25K', '< 1K']);

@@ -147,7 +147,29 @@ describe('SmallMultiples buildQuery', () => {
       expect(sort.metrics).toEqual([orden]);
       expect(sort.orderby).toEqual([[orden, false]]);
       expect(sort.series_columns).toEqual([]);
+      expect(sort.series_limit).toBe(0);
+      expect(sort.series_limit_metric).toBeUndefined();
       expect(sort.post_processing).toEqual([]);
+    });
+
+    it('measures the sort under the same filters as the chart', () => {
+      const filter = { col: 'country', op: 'IN', val: ['CL'] };
+      const [main, sort] = buildQuery({
+        ...categorical,
+        x_axis_sort: '_orden',
+        adhoc_filters: [
+          {
+            expressionType: 'SIMPLE',
+            subject: 'country',
+            operator: 'IN',
+            comparator: ['CL'],
+            clause: 'WHERE',
+          },
+        ],
+      } as any).queries;
+      expect(main.filters).toEqual([filter]);
+      expect(sort.filters).toEqual(main.filters);
+      expect(sort.extras).toEqual(main.extras);
     });
 
     it('can sort by the chart metric too', () => {

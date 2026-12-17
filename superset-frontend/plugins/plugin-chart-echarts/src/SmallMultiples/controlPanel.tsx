@@ -28,6 +28,7 @@ import {
   ControlPanelConfig,
   ControlPanelsContainerProps,
   ControlPanelState,
+  ControlState,
   ControlSubSectionHeader,
   D3_TIME_FORMAT_DOCS,
   getStandardizedControls,
@@ -95,7 +96,9 @@ const config: ControlPanelConfig = {
           {
             name: 'x_axis_sort',
             config: {
-              type: 'SelectControl',
+              // The stock sort control: it clears a value that is no longer
+              // one of the options, so a stale sort never sends its query.
+              type: 'XAxisSortControl',
               label: (state: ControlPanelState) =>
                 state.form_data?.orientation === OrientationType.Horizontal
                   ? t('Y-Axis Sort By')
@@ -105,7 +108,10 @@ const config: ControlPanelConfig = {
               ),
               clearable: true,
               shouldMapStateToProps: () => true,
-              mapStateToProps: (state: ControlPanelState) => {
+              mapStateToProps: (
+                state: ControlPanelState,
+                controlState: ControlState,
+              ) => {
                 const { controls, datasource } = state;
                 const dataset = isDataset(datasource) ? datasource : undefined;
                 const xAxis = controls?.x_axis?.value as QueryFormColumn;
@@ -117,11 +123,25 @@ const config: ControlPanelConfig = {
                   ...(xAxis ? [getColumnLabel(xAxis)] : []),
                   ...metrics.map(getMetricLabel),
                 ];
+                const options = [...new Set(labels)].map(value => ({
+                  value,
+                  label: dataset?.verbose_map?.[value] || value,
+                }));
+                const isTemporalAxis =
+                  Boolean(xAxis) &&
+                  isTemporalColumn(
+                    getColumnLabel(xAxis),
+                    controls?.datasource?.datasource,
+                  );
                 return {
-                  choices: [...new Set(labels)].map(value => [
-                    value,
-                    dataset?.verbose_map?.[value] || value,
-                  ]),
+                  options,
+                  shouldReset:
+                    controlState.value !== undefined &&
+                    controlState.value !== null &&
+                    (isTemporalAxis ||
+                      !options.some(
+                        option => option.value === controlState.value,
+                      )),
                 };
               },
               visibility: ({ controls }: ControlPanelsContainerProps) =>
