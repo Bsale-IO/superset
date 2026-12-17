@@ -17,6 +17,8 @@ repository (e.g. version `6.0.0-bsale.1` is published as
 
 ## [Unreleased]
 
+## [6.0.0-bsale.9] - 2026-12-17
+
 ### Added
 
 - **small-multiples**: "X-Axis Sort By" and "X-Axis Sort Ascending" ("Y-Axis"
